@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Pencil, Trash2, Plus, Gauge, Calendar, Fuel, Wrench, Share2, Copy, Check, EyeOff, ShieldCheck, ShieldAlert, ShieldX, Sparkles, RefreshCw, AlertTriangle, CheckCircle, ThumbsUp, Activity } from 'lucide-react'
+import { ArrowLeft, Pencil, Trash2, Plus, Gauge, Calendar, Fuel, Wrench, Share2, Copy, Check, EyeOff, ShieldCheck, ShieldAlert, ShieldX, Sparkles, RefreshCw, AlertTriangle, CheckCircle, ThumbsUp, Activity, FolderDown, Loader2 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import type { CtResult, InterventionType, InterventionMetadata, CtMetadata, PartType, Vehicle, Intervention } from '../types'
@@ -8,6 +8,7 @@ import { TAG_MAP } from '../utils/interventionTags'
 import AttachmentList from '../components/AttachmentList'
 import { useData } from '../context/DataContext'
 import { INTERVENTION_LABELS, INTERVENTION_COLORS, FUEL_LABELS } from '../utils/interventionLabels'
+import { downloadInterventionAttachmentsZip } from '../utils/downloadInvoices'
 import { supabase } from '../lib/supabase'
 import VehicleForm from '../components/VehicleForm'
 import InterventionForm from '../components/InterventionForm'
@@ -36,6 +37,8 @@ export default function VehicleDetail() {
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [isDownloadingInvoices, setIsDownloadingInvoices] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
 
   if (!vehicle) {
     return (
@@ -47,9 +50,22 @@ export default function VehicleDetail() {
   }
 
   const totalCost = interventions.reduce((s, i) => s + (i.cost ?? 0), 0)
+  const hasAttachments = interventions.some(i => i.attachments && i.attachments.length > 0)
   const shareUrl = vehicle.shareToken
     ? `${window.location.origin}/share/${vehicle.shareToken}`
     : null
+
+  const downloadAllInvoices = async () => {
+    setIsDownloadingInvoices(true)
+    setDownloadError(null)
+    try {
+      await downloadInterventionAttachmentsZip(`${vehicle.make}_${vehicle.model}`, interventions)
+    } catch {
+      setDownloadError('Erreur lors du téléchargement des factures')
+    } finally {
+      setIsDownloadingInvoices(false)
+    }
+  }
 
   const toggleShare = async () => {
     setIsSaving(true)
@@ -195,15 +211,37 @@ export default function VehicleDetail() {
             </button>
           </div>
           {activeTab === 'history' && (
-            <button
-              className="btn-primary"
-              onClick={() => { setEditIntervention(null); setShowIntervention(true) }}
-            >
-              <Plus className="w-4 h-4" />
-              Ajouter
-            </button>
+            <div className="flex items-center gap-2">
+              {hasAttachments && (
+                <button
+                  className="btn-secondary"
+                  onClick={downloadAllInvoices}
+                  disabled={isDownloadingInvoices}
+                >
+                  {isDownloadingInvoices ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <FolderDown className="w-4 h-4" />
+                  )}
+                  <span className="hidden sm:inline">Télécharger les factures</span>
+                </button>
+              )}
+              <button
+                className="btn-primary"
+                onClick={() => { setEditIntervention(null); setShowIntervention(true) }}
+              >
+                <Plus className="w-4 h-4" />
+                Ajouter
+              </button>
+            </div>
           )}
         </div>
+
+        {downloadError && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+            {downloadError}
+          </div>
+        )}
 
         {/* ── History tab ──────────────────────────────────────────────────── */}
         {activeTab === 'history' && (
