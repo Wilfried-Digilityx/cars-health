@@ -6,6 +6,7 @@ import { fr } from 'date-fns/locale'
 import type { CtResult, InterventionType, InterventionMetadata, CtMetadata, PartType, Vehicle, Intervention } from '../types'
 import { TAG_MAP } from '../utils/interventionTags'
 import AttachmentList from '../components/AttachmentList'
+import VehiclePhotos from '../components/VehiclePhotos'
 import { useData } from '../context/DataContext'
 import { INTERVENTION_LABELS, INTERVENTION_COLORS, FUEL_LABELS } from '../utils/interventionLabels'
 import { downloadInterventionAttachmentsZip } from '../utils/downloadInvoices'
@@ -118,6 +119,12 @@ export default function VehicleDetail() {
           </div>
         )}
       </div>
+
+      <VehiclePhotos
+        photos={vehicle.photos ?? []}
+        vehicleId={vehicle.id}
+        onChange={photos => updateVehicle({ ...vehicle, photos })}
+      />
 
       {/* Share panel */}
       <div className="card p-5">

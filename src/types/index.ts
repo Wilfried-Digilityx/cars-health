@@ -15,6 +15,7 @@ export interface Vehicle {
   shareToken?: string
   isShareEnabled: boolean
   aiSummary?: Record<string, unknown>
+  photos?: Attachment[]
   createdAt: string
   updatedAt: string
 }

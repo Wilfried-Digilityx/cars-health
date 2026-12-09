@@ -59,6 +59,10 @@ CREATE TABLE public.alerts (
   created_at              TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
+-- Photos du véhicule (tableau d'Attachment, fichiers dans le bucket intervention-attachments
+-- sous {user_id}/vehicle-photos/{vehicle_id}/)
+ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS photos JSONB;
+
 -- Row Level Security
 ALTER TABLE public.vehicles     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.interventions ENABLE ROW LEVEL SECURITY;

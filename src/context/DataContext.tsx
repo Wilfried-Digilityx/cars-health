@@ -22,6 +22,7 @@ function vehicleFromDb(r: any): Vehicle {
     shareToken: r.share_token ?? undefined,
     isShareEnabled: r.is_share_enabled ?? false,
     aiSummary: r.ai_summary ?? undefined,
+    photos: r.photos?.length ? r.photos : undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }
@@ -43,6 +44,8 @@ function vehicleToDb(v: Vehicle, userId: string) {
     notes: v.notes ?? null,
     is_share_enabled: v.isShareEnabled,
     ai_summary: v.aiSummary ?? null,
+    // Only send `photos` when set, so vehicle updates keep working if the column hasn't been added yet
+    ...(v.photos !== undefined ? { photos: v.photos } : {}),
     updated_at: new Date().toISOString(),
   }
 }

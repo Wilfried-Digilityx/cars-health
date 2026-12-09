@@ -4,6 +4,7 @@ import { Car, Gauge, Fuel, Calendar, Wrench, AlertTriangle, ShieldCheck, ShieldA
 import type { CtResult, InterventionType, InterventionMetadata, CtMetadata, PartType } from '../types'
 import { TAG_MAP } from '../utils/interventionTags'
 import ShareAttachmentList from '../components/ShareAttachmentList'
+import VehiclePhotos from '../components/VehiclePhotos'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { supabase } from '../lib/supabase'
@@ -18,6 +19,7 @@ function vehicleFromDb(r: any): Vehicle {
     color: r.color ?? undefined, fuelType: r.fuel_type,
     purchaseDate: r.purchase_date ?? undefined, notes: r.notes ?? undefined,
     shareToken: r.share_token, isShareEnabled: r.is_share_enabled,
+    photos: r.photos?.length ? r.photos : undefined,
     createdAt: r.created_at, updatedAt: r.updated_at,
   }
 }
@@ -127,6 +129,8 @@ export default function Share() {
             <div className="px-6 pb-4 text-xs text-gray-400">VIN : <span className="font-mono">{vehicle!.vin}</span></div>
           )}
         </div>
+
+        {vehicle!.photos && <VehiclePhotos photos={vehicle!.photos} />}
 
         {/* Summary */}
         {interventions.length > 0 && (
