@@ -63,6 +63,9 @@ CREATE TABLE public.alerts (
 -- sous {user_id}/vehicle-photos/{vehicle_id}/)
 ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS photos JSONB;
 
+-- Annonce de vente (VehicleListing). Lisible via le lien de partage : aucune info privée.
+ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS listing JSONB;
+
 -- Row Level Security
 ALTER TABLE public.vehicles     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.interventions ENABLE ROW LEVEL SECURITY;

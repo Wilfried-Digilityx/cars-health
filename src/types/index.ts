@@ -16,6 +16,7 @@ export interface Vehicle {
   isShareEnabled: boolean
   aiSummary?: Record<string, unknown>
   photos?: Attachment[]
+  listing?: VehicleListing
   createdAt: string
   updatedAt: string
 }
@@ -108,4 +109,22 @@ export interface AppData {
   vehicles: Vehicle[]
   interventions: Intervention[]
   alerts: Alert[]
+}
+
+export type ListingStatus = 'draft' | 'published' | 'sold'
+
+export interface ListingPlatform {
+  name: string
+  url?: string
+}
+
+/** Sale listing. Stored on the vehicle row, so it is readable through the share link: never put private info here. */
+export interface VehicleListing {
+  title: string
+  price?: number
+  location?: string
+  description: string
+  status: ListingStatus
+  platforms: ListingPlatform[]
+  updatedAt: string
 }

@@ -1,12 +1,13 @@
 import { useState, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Pencil, Trash2, Plus, Gauge, Calendar, Fuel, Wrench, Share2, Copy, Check, EyeOff, ShieldCheck, ShieldAlert, ShieldX, Sparkles, RefreshCw, AlertTriangle, CheckCircle, ThumbsUp, Activity, FolderDown, Loader2 } from 'lucide-react'
+import { ArrowLeft, Pencil, Trash2, Plus, Gauge, Calendar, Fuel, Wrench, Share2, Copy, Check, EyeOff, ShieldCheck, ShieldAlert, ShieldX, Sparkles, RefreshCw, AlertTriangle, CheckCircle, ThumbsUp, Activity, FolderDown, Loader2, Megaphone } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import type { CtResult, InterventionType, InterventionMetadata, CtMetadata, PartType, Vehicle, Intervention } from '../types'
 import { TAG_MAP } from '../utils/interventionTags'
 import AttachmentList from '../components/AttachmentList'
 import VehiclePhotos from '../components/VehiclePhotos'
+import VehicleListing from '../components/VehicleListing'
 import { useData } from '../context/DataContext'
 import { INTERVENTION_LABELS, INTERVENTION_COLORS, FUEL_LABELS } from '../utils/interventionLabels'
 import { downloadInterventionAttachmentsZip } from '../utils/downloadInvoices'
@@ -29,7 +30,7 @@ export default function VehicleDetail() {
     [data.interventions, id]
   )
 
-  const [activeTab, setActiveTab] = useState<'history' | 'summary'>('history')
+  const [activeTab, setActiveTab] = useState<'history' | 'summary' | 'listing'>('history')
   const [showEditVehicle, setShowEditVehicle] = useState(false)
   const [showDeleteVehicle, setShowDeleteVehicle] = useState(false)
   const [showIntervention, setShowIntervention] = useState(false)
@@ -216,6 +217,14 @@ export default function VehicleDetail() {
               <Sparkles className="w-4 h-4" />
               Résumé IA
             </button>
+            <button
+              onClick={() => setActiveTab('listing')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all
+                ${activeTab === 'listing' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+            >
+              <Megaphone className="w-4 h-4" />
+              Annonce
+            </button>
           </div>
           {activeTab === 'history' && (
             <div className="flex items-center gap-2">
@@ -358,6 +367,14 @@ export default function VehicleDetail() {
             vehicle={vehicle}
             interventions={interventions}
             onSave={async (s) => { await updateVehicle({ ...vehicle, aiSummary: s as unknown as Record<string, unknown> }) }}
+          />
+        )}
+
+        {/* ── Listing tab ──────────────────────────────────────────────────── */}
+        {activeTab === 'listing' && (
+          <VehicleListing
+            listing={vehicle.listing}
+            onSave={listing => updateVehicle({ ...vehicle, listing })}
           />
         )}
       </div>
