@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, Trash2, X } from 'lucide-react'
+import { Camera, Check, CheckSquare, ChevronLeft, ChevronRight, ImagePlus, Loader2, Trash2, X } from 'lucide-react'
 import type { Attachment } from '../types'
 import { supabase } from '../lib/supabase'
 import ConfirmDialog from './ConfirmDialog'
@@ -45,7 +45,11 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [toDelete, setToDelete] = useState<Attachment | null>(null)
+  /** Paths awaiting delete confirmation. */
+  const [toDelete, setToDelete] = useState<string[] | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -67,7 +71,7 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
 
   // Keyboard navigation in the lightbox
   useEffect(() => {
-    if (lightbox === null) return
+    if (lightbox === null || toDelete) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightbox(null)
       if (e.key === 'ArrowRight') setLightbox(i => (i === null ? i : (i + 1) % photos.length))
@@ -75,7 +79,7 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [lightbox, photos.length])
+  }, [lightbox, photos.length, toDelete])
 
   const handleFiles = async (files: FileList | null) => {
     if (!files?.length || !onChange || !vehicleId) return
@@ -105,16 +109,37 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
     }
   }
 
+  const toggleSelected = (path: string) => {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
+  }
+
+  const exitSelection = () => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
+
   const confirmDelete = async () => {
-    if (!toDelete || !onChange) return
-    const target = toDelete
+    if (!toDelete?.length || !onChange) return
+    const targets = new Set(toDelete)
+    const remaining = photos.filter(p => !targets.has(p.path))
     setToDelete(null)
     setError(null)
+    setIsDeleting(true)
     try {
-      await onChange(photos.filter(p => p.path !== target.path))
-      await supabase.storage.from(BUCKET).remove([target.path])
+      // Update the vehicle first: an orphan file in storage is harmless, a dangling reference is not.
+      await onChange(remaining)
+      await supabase.storage.from(BUCKET).remove([...targets])
+      exitSelection()
+      setLightbox(i => (i === null || !remaining.length ? null : Math.min(i, remaining.length - 1)))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erreur lors de la suppression')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -131,7 +156,25 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
           {photos.length > 0 && <span className="text-xs font-normal text-gray-400">({photos.length})</span>}
         </h2>
         {editable && (
-          <>
+          <div className="flex items-center gap-2">
+            {photos.length > 0 && (selecting ? (
+              <>
+                <button className="btn-secondary" onClick={exitSelection}>Annuler</button>
+                <button
+                  className="btn-danger"
+                  disabled={!selected.size || isDeleting}
+                  onClick={() => setToDelete([...selected])}
+                >
+                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                  Supprimer{selected.size > 0 && ` (${selected.size})`}
+                </button>
+              </>
+            ) : (
+              <button className="btn-secondary" onClick={() => setSelecting(true)}>
+                <CheckSquare className="w-4 h-4" />
+                <span className="hidden sm:inline">Sélectionner</span>
+              </button>
+            ))}
             <input
               ref={inputRef}
               type="file"
@@ -140,15 +183,28 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
               className="hidden"
               onChange={e => handleFiles(e.target.files)}
             />
-            <button className="btn-secondary" disabled={isUploading} onClick={() => inputRef.current?.click()}>
-              {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
-              <span className="hidden sm:inline">{isUploading ? 'Envoi en cours…' : 'Ajouter des photos'}</span>
-            </button>
-          </>
+            {!selecting && (
+              <button className="btn-secondary" disabled={isUploading} onClick={() => inputRef.current?.click()}>
+                {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+                <span className="hidden sm:inline">{isUploading ? 'Envoi en cours…' : 'Ajouter des photos'}</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
       {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+      {selecting && (
+        <div className="flex items-center justify-between text-sm text-gray-500 mb-3">
+          <span>{selected.size ? `${selected.size} photo${selected.size > 1 ? 's' : ''} sélectionnée${selected.size > 1 ? 's' : ''}` : 'Touchez les photos à supprimer'}</span>
+          <button
+            className="text-blue-600 hover:underline"
+            onClick={() => setSelected(selected.size === photos.length ? new Set() : new Set(photos.map(p => p.path)))}
+          >
+            {selected.size === photos.length ? 'Tout désélectionner' : 'Tout sélectionner'}
+          </button>
+        </div>
+      )}
 
       {photos.length === 0 ? (
         <button
@@ -160,40 +216,68 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
         </button>
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
-          {photos.map((p, i) => (
-            <div key={p.path} className="relative group aspect-square rounded-lg overflow-hidden bg-gray-100">
-              {urls[p.path] ? (
-                <img
-                  src={urls[p.path]}
-                  alt={p.name}
-                  loading="lazy"
-                  className="w-full h-full object-cover cursor-zoom-in"
-                  onClick={() => setLightbox(i)}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <Loader2 className="w-4 h-4 animate-spin text-gray-300" />
-                </div>
-              )}
-              {editable && (
-                <button
-                  onClick={() => setToDelete(p)}
-                  className="absolute top-1 right-1 p-1.5 rounded-md bg-black/50 text-white opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                  aria-label="Supprimer la photo"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          ))}
+          {photos.map((p, i) => {
+            const isSelected = selected.has(p.path)
+            return (
+              <div
+                key={p.path}
+                className={`relative group aspect-square rounded-lg overflow-hidden bg-gray-100 ${isSelected ? 'ring-2 ring-red-500 ring-offset-1' : ''}`}
+              >
+                {urls[p.path] ? (
+                  <img
+                    src={urls[p.path]}
+                    alt={p.name}
+                    loading="lazy"
+                    className={`w-full h-full object-cover transition-opacity ${selecting ? 'cursor-pointer' : 'cursor-zoom-in'} ${isSelected ? 'opacity-70' : ''}`}
+                    onClick={() => (selecting ? toggleSelected(p.path) : setLightbox(i))}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Loader2 className="w-4 h-4 animate-spin text-gray-300" />
+                  </div>
+                )}
+                {editable && selecting && (
+                  <button
+                    onClick={() => toggleSelected(p.path)}
+                    className={`absolute top-1 right-1 w-6 h-6 rounded-full border-2 flex items-center justify-center ${isSelected ? 'bg-red-500 border-red-500 text-white' : 'bg-black/30 border-white'}`}
+                    aria-label={isSelected ? 'Désélectionner la photo' : 'Sélectionner la photo'}
+                    aria-pressed={isSelected}
+                  >
+                    {isSelected && <Check className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+                {editable && !selecting && (
+                  <button
+                    onClick={() => setToDelete([p.path])}
+                    // Always visible on touch screens (no hover); revealed on hover with a mouse.
+                    className="absolute top-1 right-1 p-1.5 rounded-md bg-black/50 text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:!opacity-100"
+                    aria-label="Supprimer la photo"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
 
       {current && (
         <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center" onClick={() => setLightbox(null)}>
-          <button className="absolute top-4 right-4 p-2 text-white/80 hover:text-white" aria-label="Fermer">
-            <X className="w-6 h-6" />
-          </button>
+          <div className="absolute top-4 right-4 flex items-center gap-2">
+            {editable && (
+              <button
+                className="p-2 text-white/80 hover:text-red-400"
+                onClick={e => { e.stopPropagation(); setToDelete([current.path]) }}
+                aria-label="Supprimer cette photo"
+              >
+                <Trash2 className="w-6 h-6" />
+              </button>
+            )}
+            <button className="p-2 text-white/80 hover:text-white" aria-label="Fermer">
+              <X className="w-6 h-6" />
+            </button>
+          </div>
           {photos.length > 1 && (
             <>
               <button
@@ -224,8 +308,8 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
 
       {toDelete && (
         <ConfirmDialog
-          title="Supprimer la photo"
-          message="Cette photo sera définitivement supprimée."
+          title={toDelete.length > 1 ? `Supprimer ${toDelete.length} photos` : 'Supprimer la photo'}
+          message={toDelete.length > 1 ? 'Ces photos seront définitivement supprimées.' : 'Cette photo sera définitivement supprimée.'}
           onConfirm={confirmDelete}
           onCancel={() => setToDelete(null)}
         />
