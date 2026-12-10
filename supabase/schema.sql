@@ -96,3 +96,47 @@ CREATE POLICY "public_read_shared_interventions" ON public.interventions
 -- Alertes : propriétaire seulement (jamais publiques)
 CREATE POLICY "owner_all_alerts" ON public.alerts
   FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- ============================================================
+-- STORAGE : bucket privé "intervention-attachments"
+-- Chemins : <user_id>/<intervention_id>/<fichier>        (factures, PV…)
+--           <user_id>/vehicle-photos/<vehicle_id>/<fichier> (photos)
+-- Les factures ne sont JAMAIS lisibles publiquement : elles contiennent
+-- des données personnelles. Seules les photos d'un véhicule partagé le sont.
+-- ============================================================
+
+-- Supprime les anciennes policies du bucket (dont l'accès anonyme total)
+DO $$
+DECLARE pol record;
+BEGIN
+  FOR pol IN
+    SELECT policyname FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND (coalesce(qual, '') || coalesce(with_check, '')) LIKE '%intervention-attachments%'
+  LOOP
+    EXECUTE format('DROP POLICY %I ON storage.objects', pol.policyname);
+  END LOOP;
+END $$;
+
+-- Propriétaire : accès complet à son dossier
+CREATE POLICY "attachments_owner_select" ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'intervention-attachments' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "attachments_owner_insert" ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'intervention-attachments' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "attachments_owner_update" ON storage.objects FOR UPDATE TO authenticated
+  USING (bucket_id = 'intervention-attachments' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "attachments_owner_delete" ON storage.objects FOR DELETE TO authenticated
+  USING (bucket_id = 'intervention-attachments' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Public : uniquement les photos d'un véhicule dont le partage est activé
+CREATE POLICY "attachments_public_shared_vehicle_photos" ON storage.objects FOR SELECT TO anon, authenticated
+  USING (
+    bucket_id = 'intervention-attachments'
+    AND (storage.foldername(name))[2] = 'vehicle-photos'
+    AND EXISTS (
+      SELECT 1 FROM public.vehicles v
+      WHERE v.id::text = (storage.foldername(name))[3]
+        AND v.user_id::text = (storage.foldername(name))[1]
+        AND v.is_share_enabled = true
+    )
+  );

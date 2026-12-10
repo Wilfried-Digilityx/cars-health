@@ -3,7 +3,6 @@ import { useParams, Link } from 'react-router-dom'
 import { Car, Gauge, Fuel, Calendar, Wrench, AlertTriangle, ShieldCheck, ShieldAlert, ShieldX } from 'lucide-react'
 import type { CtResult, InterventionType, InterventionMetadata, CtMetadata, PartType } from '../types'
 import { TAG_MAP } from '../utils/interventionTags'
-import ShareAttachmentList from '../components/ShareAttachmentList'
 import VehiclePhotos from '../components/VehiclePhotos'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -33,7 +32,7 @@ function interventionFromDb(r: any): Intervention {
     garage: r.garage ?? undefined, technician: r.technician ?? undefined,
     parts: r.parts ?? undefined,
     tags: r.tags?.length ? r.tags : undefined,
-    attachments: r.attachments?.length ? r.attachments : undefined,
+    // Invoices and other attachments are never exposed on the public share page.
     nextServiceMileage: r.next_service_mileage ?? undefined,
     nextServiceDate: r.next_service_date ?? undefined, metadata: r.metadata ?? undefined,
     createdAt: r.created_at,
@@ -195,9 +194,6 @@ export default function Share() {
                             </div>
                           )}
                           {i.description && <p className="text-sm text-gray-500 mt-1">{i.description}</p>}
-                          {i.attachments && i.attachments.length > 0 && (
-                            <ShareAttachmentList attachments={i.attachments} />
-                          )}
                           {i.garage && (
                             <p className="text-xs text-gray-400 mt-1">
                               {i.type === 'ct' ? 'Centre' : 'Garage'} : {i.garage}
