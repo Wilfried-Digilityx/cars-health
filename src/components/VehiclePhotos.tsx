@@ -172,7 +172,7 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
             ) : (
               <button className="btn-secondary" onClick={() => setSelecting(true)}>
                 <CheckSquare className="w-4 h-4" />
-                <span className="hidden sm:inline">Sélectionner</span>
+                Sélectionner
               </button>
             ))}
             <input
@@ -186,6 +186,7 @@ export default function VehiclePhotos({ photos, vehicleId, onChange }: Props) {
             {!selecting && (
               <button className="btn-secondary" disabled={isUploading} onClick={() => inputRef.current?.click()}>
                 {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+                <span className="sm:hidden">{isUploading ? 'Envoi…' : 'Ajouter'}</span>
                 <span className="hidden sm:inline">{isUploading ? 'Envoi en cours…' : 'Ajouter des photos'}</span>
               </button>
             )}
